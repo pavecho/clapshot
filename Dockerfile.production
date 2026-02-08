@@ -1,0 +1,51 @@
+# Clapshot Production Dockerfile
+# 프로덕션 환경용 커스텀 빌드 Dockerfile
+# 수정된 코드를 반영하여 단일 아키텍처로 빌드
+
+ARG auth_variation=none
+
+FROM debian:bookworm-slim AS base
+
+# Install system packages
+RUN apt-get -qy update
+RUN apt-get -qy install acl sudo logrotate python3 python3.11 >/dev/null
+RUN apt-get -qy install nginx >/dev/null
+
+# Add deb-multimedia repository (for a more recent ffmpeg)
+RUN apt-get -qy install gnupg2 wget
+RUN wget -q https://www.deb-multimedia.org/pool/main/d/deb-multimedia-keyring/deb-multimedia-keyring_2024.9.1_all.deb
+RUN dpkg -i deb-multimedia-keyring_2024.9.1_all.deb
+RUN echo "deb https://www.deb-multimedia.org bookworm main non-free" > /etc/apt/sources.list.d/deb-multimedia.list
+RUN apt-get -qy update
+RUN apt-get -qy install sqlite3 ffmpeg mediainfo jq >/dev/null
+
+# Add regular user (to match local user ID)
+ARG UID=1000
+ARG GID=1000
+RUN echo "### UID=${UID}, GID=${GID}"
+RUN test -n "${UID}" && test -n "${GID}"
+RUN groupadd -f docker --gid=${GID}
+RUN useradd -m docker --uid=${UID} --gid=${GID} || true
+RUN mkdir -p /mnt/clapshot-data
+RUN chown -R ${UID} /mnt/clapshot-data
+
+# Install Clapshot server & client
+COPY dist_deb/*.deb /root/
+RUN echo "Current architecture: $(dpkg --print-architecture)"
+RUN dpkg --path-include '/usr/share/doc/*' --refuse-downgrade -i /root/*_$(dpkg --print-architecture).deb /root/*_all.deb
+
+RUN rm -f /etc/nginx/sites-enabled/*
+
+# ------------- no auth (production - single user) -------------
+
+FROM base AS auth-none
+RUN echo "### auth-none (production)"
+RUN cp /usr/share/doc/clapshot-client/examples/clapshot.nginx.conf  /etc/nginx/sites-enabled/clapshot
+COPY test/docker-entry_no-auth.sh /root/docker-entry.sh
+
+# ------------- final stage -------------
+
+FROM auth-${auth_variation} AS final
+WORKDIR /mnt/clapshot-data
+EXPOSE 80
+CMD ["bash", "/root/docker-entry.sh"]

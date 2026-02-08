@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  clapshot:
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+      args:
+        UID: 1000
+        GID: 1000
+    image: clapshot-production:latest
+    container_name: clapshot-production
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"  # 호스트의 Nginx에서만 접근 가능
+    volumes:
+      - clapshot-data:/mnt/clapshot-data/data
+    environment:
+      # 서버 설정
+      - CLAPSHOT_SERVER__URL_BASE=https://your-domain.com/
+      - CLAPSHOT_SERVER__DEBUG=false
+      - CLAPSHOT_SERVER__BITRATE=3.0
+      - CLAPSHOT_SERVER__WORKERS=0
+      - CLAPSHOT_SERVER__POLL=3
+      
+      # 클라이언트 설정
+      - CLAPSHOT_APP_TITLE=Clapshot
+      - CLAPSHOT_LOGO_URL=clapshot-logo.svg
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  clapshot-data:
+    driver: local

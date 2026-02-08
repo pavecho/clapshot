@@ -54,6 +54,31 @@ debian-docker:
 	@echo "=== Built packages ==="
 	ls -l dist_deb/
 
+# 단일 아키텍처, 단일 배포판 빌드 (프로덕션 배포용)
+# 사용법: TARGET_ARCH=amd64 make debian-docker-single-arch
+# TARGET_ARCH를 지정하지 않으면 현재 시스템 아키텍처 사용
+debian-docker-single-arch:
+	@echo "Building Debian packages for single architecture..."
+	rm -rf dist_deb && mkdir -p dist_deb
+	debver=bookworm; \
+	plat=$${TARGET_ARCH:-$$(uname -m)}; \
+	echo "=== Building for Debian $$debver / $$plat ==="; \
+	rm -rf server/dist_deb client/dist_deb organizer/basic_folders/dist_deb; \
+	echo "--- Building server for $$debver/$$plat ---"; \
+	(cd server && DEBIAN_VER=$$debver TARGET_ARCH=$$plat make debian-docker); \
+	echo "--- Building organizer for $$debver/$$plat ---"; \
+	(cd organizer && DEBIAN_VER=$$debver TARGET_ARCH=$$plat make debian-docker); \
+	echo "--- Building client for $$debver ---"; \
+	(cd client && DEBIAN_VER=$$debver make debian-docker); \
+	echo "--- Collecting $$debver packages ---"; \
+	cp client/dist_deb/*.deb dist_deb/ 2>/dev/null || true; \
+	cp server/dist_deb/*.deb dist_deb/ 2>/dev/null || true; \
+	cp organizer/basic_folders/dist_deb/*.deb dist_deb/ 2>/dev/null || true; \
+	rm dist_deb/*dbgsym* 2>/dev/null || true
+	@echo ""
+	@echo "=== Built packages ==="
+	ls -l dist_deb/
+
 clean:	clean-debian
 	(cd client; make clean)
 	(cd server; make clean)

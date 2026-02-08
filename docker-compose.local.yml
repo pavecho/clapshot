@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  clapshot:
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+      args:
+        UID: 1000
+        GID: 1000
+    image: clapshot-local:latest
+    container_name: clapshot-local
+    ports:
+      - "0.0.0.0:8080:80"  # 로컬에서 직접 접근 가능
+    volumes:
+      - ./test/VOLUME/data:/mnt/clapshot-data/data
+    environment:
+      # 서버 설정 (로컬 테스트용)
+      - CLAPSHOT_SERVER__URL_BASE=http://localhost:8080/
+      - CLAPSHOT_SERVER__DEBUG=true
+      - CLAPSHOT_SERVER__BITRATE=2.5
+      - CLAPSHOT_SERVER__WORKERS=2
+      - CLAPSHOT_SERVER__POLL=3
+      
+      # 클라이언트 설정
+      - CLAPSHOT_APP_TITLE=Clapshot Local Test
+      - CLAPSHOT_LOGO_URL=clapshot-logo.svg
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+# 로컬 테스트는 데이터를 로컬 디렉터리에 바인드 마운트
+# 볼륨을 사용하지 않으므로 데이터가 호스트에 직접 저장됨
